@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.8.0
+- **Renamed to RoomPilot** (`custom:roompilot-card`). The old type `custom:room-strip-card` keeps working.
+- **Languages:** English, German, Spanish and Italian. One JSON file per language in `translations/`, taken from the Home Assistant language. Editor, dialogs and all texts use them.
+- **Entity selection per element:** *Automatic* (area, plus include, minus exclude) or *Manual* (only the chosen entities).
+- **Row 1:** icons can be placed in row 1 between name and On/Off button, aligned left, center or right. Everything else starts at row 2 by default.
+- **Now playing** can be moved in *Order and rows* (for example to row 1). A paused player shows a pause icon and "Paused".
+- **Display option** "Icon and text, without background" next to "Text, without background".
+- **Alarms:** triggers *lower than*, *higher than*, *not between*, *true*, *false*, any attribute; display as icon, large icon, whole card, text, or combinations; text with placeholders.
+- **On/Off button:** tapping the text shows what is on and off, only the button switches (with optional confirmation).
+- PayPal donation link in the README and at the bottom of the editor.
+- **Performance:** the light bar is drawn with `transform` (no layout per brightness change), cells are layout boundaries, dialogs only rebuild when their content changes and keep their scroll position. Measured in a test environment: about 190 layouts down to 30 while dimming.
+- **Card picker:** the card description follows the Home Assistant language.
+- `tools/test.py` runs all checks (build, languages, editor labels in four languages, layout, entity selection, alarms, now playing, dialogs, performance guard).
+
+## 0.7.0
+- Performance: the card only recalculates when a relevant entity changes, width comes from a ResizeObserver, no forced reflow on updates, shared area index.
+- Fallbacks for browsers without `color-mix`.
+
+## 0.6.x
+- Zusatz-Buttons and alarms as lists in the editor (up to 5 each), order and rows section, visibility "only when active", Now playing row with marquee, batteries, offline devices, switches, shutters.
+
+## 0.1.0 – 0.5.0
+- First versions as *room-strip-card*: light bar, sensors, windows/doors, locks, custom buttons, grid, visual editor.

@@ -1,0 +1,290 @@
+<p align="center">
+  <img src="docs/screenshots/marketing-facebook.png" alt="RoomPilot – the room card for Home Assistant" width="720">
+</p>
+
+<h1 align="center">RoomPilot</h1>
+<p align="center"><b>The room card for Home Assistant.</b><br>A light bar in the color of your light, plus everything that matters in a room, in one card and fully configurable in the visual editor.</p>
+
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4"><img src="https://img.shields.io/badge/Donate-PayPal-00457C.svg?logo=paypal" alt="Donate with PayPal"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4"><b>❤️ Support RoomPilot with a donation</b></a> &nbsp;·&nbsp;
+  <a href="#configuration-reference"><b>📖 Configuration reference</b></a>
+</p>
+
+---
+
+## What is RoomPilot?
+
+RoomPilot replaces a pile of tile cards or a hand-written button-card template with **one room card**. The card background fills like a progress bar with the brightness of the room light, in the color of the light. On top of it you get temperature, humidity, CO2, windows and doors, locks, switches, shutters, batteries, offline devices, a media player with a *Now playing* line, people, an On/Off button, your own buttons and alarms.
+
+Everything is set up in the **visual editor**, no YAML needed. The card detects the entities of an **area** automatically, and you can include or exclude single entities.
+
+![RoomPilot dark theme](docs/screenshots/card-hero-dark.png)
+
+## Highlights
+
+| | |
+|---|---|
+| 💡 **Light bar** | Fills with the brightness, tinted with the light color (RGB, HS or color temperature). |
+| 🌡️ **Sensors** | Temperature, humidity (also from `climate` entities) and CO2 with built-in warning colors. |
+| 🪟 **Windows, doors, locks** | One summary icon each. Tap it for a list with the open ones first. Locks can be locked and unlocked right there. |
+| 🔌 **Switches and shutters** | Summary icon plus a dialog with switches and up/stop/down buttons. |
+| 🔋 **Batteries and offline devices** | Only shown when a battery is low (default 10 %) or a device is offline. |
+| 🚨 **Alarms** | Up to 5, with triggers *lower than / higher than / not between / true / false*, any attribute and display as icon, large icon, whole card, text or a combination. |
+| 🎵 **Now playing** | An own row *Now playing: App - Artist - Title* with a marquee, also when Apple TV only reports the app (e.g. Netflix). |
+| ⏻ **On/Off button** | Switches several entities at once, optional confirmation. Tapping its text shows what is on and off. |
+| 🧩 **5 custom buttons** | Any icon, optional entity and any action (e.g. start the vacuum). |
+| 🧱 **Responsive grid** | Fixed icon size and spacing. Wider card means more icons per row, narrow and tall means more rows. |
+| 🧭 **Order and rows** | Drag and drop the order and choose the row of each icon. Row 1 can hold icons too, aligned left, center or right. |
+| 🌍 **4 languages** | English, German, Spanish and Italian. One language file each, taken from your Home Assistant language. |
+
+## Screenshots
+
+### The card
+
+| Light on | Light off | Light theme |
+|---|---|---|
+| ![Dark theme](docs/screenshots/card-hero-dark.png) | ![Light off](docs/screenshots/card-light-off.png) | ![Light theme](docs/screenshots/card-hero-light.png) |
+
+### The light bar
+
+The card background fills with the brightness of the light, in the color of the light.
+
+![Light bar at 20, 50 and 100 percent](docs/screenshots/card-light-bar.png)
+
+### Responsive layout and row 1
+
+The same card at three widths: icon size and spacing stay fixed, a wider card shows more icons per row. Icons you move to row 1 sit between the name and the On/Off button.
+
+| Responsive | Icons in row 1 (left, center, right) |
+|---|---|
+| ![Responsive](docs/screenshots/card-responsive.png) | ![Row 1](docs/screenshots/card-header-icons.png) |
+
+### Display, text and visibility
+
+| Display styles | What the text shows | Only show when active |
+|---|---|---|
+| ![Display styles](docs/screenshots/card-display-styles.png) | ![Text modes](docs/screenshots/card-text-modes.png) | ![Visibility](docs/screenshots/card-visibility-active.png) |
+
+### Alarms and now playing
+
+| Alarm display modes | Now playing |
+|---|---|
+| ![Alarm modes](docs/screenshots/card-alarm-modes.png) | ![Now playing](docs/screenshots/card-now-playing.png) |
+
+### Dialogs
+
+Tap a summary icon to see the details. Everything switchable can be switched right there.
+
+| Windows / doors | Locks | Switches | Shutters |
+|---|---|---|---|
+| ![](docs/screenshots/dialog-openings.png) | ![](docs/screenshots/dialog-locks.png) | ![](docs/screenshots/dialog-switches.png) | ![](docs/screenshots/dialog-covers.png) |
+
+| Batteries | Offline devices | On/Off list | Confirmation |
+|---|---|---|---|
+| ![](docs/screenshots/dialog-batteries.png) | ![](docs/screenshots/dialog-offline.png) | ![](docs/screenshots/dialog-power.png) | ![](docs/screenshots/dialog-confirm.png) |
+
+### The visual editor
+
+| General | One element | Entity selection |
+|---|---|---|
+| ![](docs/screenshots/editor-general.png) | ![](docs/screenshots/editor-element.png) | ![](docs/screenshots/editor-entities.png) |
+
+| Custom buttons | Alarms | Order and rows | Appearance |
+|---|---|---|---|
+| ![](docs/screenshots/editor-buttons.png) | ![](docs/screenshots/editor-alarms.png) | ![](docs/screenshots/editor-order.png) | ![](docs/screenshots/editor-design.png) |
+
+> The card images show the real card code in a test environment with mocked entities. The editor images are a simplified rendering made with the test harness in `tools/` (structure and labels are real, the look of Home Assistant is only imitated).
+
+## Installation
+
+### HACS (custom repository)
+
+1. Open **HACS → Dashboard** (menu ⋮) → **Custom repositories**.
+2. Repository: `https://github.com/albummi/roompilot-card`, category **Dashboard** (older HACS: *Lovelace*).
+3. Install **RoomPilot** and reload the browser (Ctrl+Shift+R) or restart the companion app.
+
+### Manual
+
+1. Download `roompilot-card.js` from the [latest release](https://github.com/albummi/roompilot-card/releases/latest) and copy it to `config/www/`.
+2. **Settings → Dashboards → ⋮ → Resources → Add**: URL `/local/roompilot-card.js`, type **JavaScript module**.
+3. Hard refresh the browser.
+
+> Coming from the earlier *room-strip-card*? The old type `custom:room-strip-card` keeps working, but remove the old resource and use `roompilot-card.js`.
+
+## Quick start
+
+Add a card, choose **RoomPilot**, pick an **area**. That is all. Or in YAML:
+
+```yaml
+type: custom:roompilot-card
+area: living_room
+```
+
+A fuller example:
+
+```yaml
+type: custom:roompilot-card
+area: living_room
+name: Living room
+header_align: right
+power_confirm: true
+media_nowplaying: true
+openings_exclude:
+  - binary_sensor.garage_door
+layout_rows:
+  temp: 1
+  humidity: 1
+buttons:
+  - icon: mdi:robot-vacuum
+    entity: vacuum.roborock
+    tap_action:
+      action: perform-action
+      perform_action: vacuum.start
+      target:
+        entity_id: vacuum.roborock
+alarms:
+  - entity: sensor.humidity_bathroom
+    trigger: below
+    value: 50
+    show: card_text_icon
+    icon: mdi:water-alert
+    text: "Alarm, humidity is currently {sensor.humidity_bathroom}, limit is {limit}%"
+```
+
+## How it works
+
+* **Row 1** always starts with the room icon and the name and ends with the On/Off button. Icons you move to row 1 sit in between (alignment: left, center, right).
+* **Everything else** starts at row 2, one after the other, in the order you set in *Order and rows*. Each icon can get a fixed row.
+* **Entity selection** per element group: **Automatic** (entities of the area, plus *include*, minus *exclude*) or **Manual** (only the entities you pick).
+* **Visibility** per element: always, only when active (e.g. windows: only if one is open), or hidden.
+* **Display** per element: icon, icon and text, text, icon and text without background, text without background.
+* **Actions** per element: tap, double tap and hold with `more-info`, `navigate`, `toggle`, `perform-action`, `url` or `fire-dom-event` (for browser_mod popups).
+
+Every option is listed in the [configuration reference](#configuration-reference); all screenshots are explained in [`docs/screenshots/README.md`](docs/screenshots/README.md).
+
+## Configuration reference
+
+All options can be set in the visual editor. In YAML, element options use the pattern `<element>_<option>`. Elements: `power`, `light`, `temp`, `humidity`, `co2`, `openings` (windows/doors), `locks`, `switches`, `covers`, `batteries`, `offline`, `media`, `presence`.
+
+### General
+
+| Option | Default | Description |
+|---|---|---|
+| `area` | - | Area used for the name, the icon and automatic detection of entities. |
+| `name`, `name_hide` | area name | Display name, or hide it. |
+| `name_span` | 3 | Width of the name in columns (only used when icons are placed in row 1). |
+| `icon`, `icon_hide` | area icon | Room icon, or hide it. |
+| `header_align` | `right` | Alignment of the icons in row 1: `left`, `center`, `right`. |
+| `dialog_timeout` | 0 | Close dialogs automatically after this many seconds (0 = never). |
+| `bar_tap_action`, `bar_double_tap_action`, `bar_hold_action` | `more-info` of the light | What a click on the card does. |
+| `icon_tap_action`, `icon_double_tap_action`, `icon_hold_action` | `more-info` of the light | What a click on the room icon does. |
+
+### Per element
+
+| Option | Default | Description |
+|---|---|---|
+| `<element>_source` | `auto` | `auto` = entities of the area, `manual` = only the entities you pick. |
+| `<element>_include` | - | Automatic mode: additional entities. |
+| `<element>_exclude` | - | Automatic mode: entities of the area that are not used. |
+| `<element>_entities` / `<element>_entity` | - | Manual mode: the entities (lists for `power`, `openings`, `locks`, `switches`, `covers`, `batteries`, `offline`, `presence`, a single entity for `light`, `temp`, `humidity`, `co2`, `media`). |
+| `<element>_visibility` | `always` (`active` for `batteries`, `offline`) | `always`, `active` (only when something is open, on, low, offline ...) or `hidden`. |
+| `<element>_display` | `icon` (`icon_text` for light, temperature, humidity, CO2, windows, locks, people) | `icon`, `icon_text`, `text`, `text_plain` (text without background), `icon_text_plain` (icon and text without background). |
+| `<element>_text_mode` | `value` | `value`, `title` (entity name), `entity` (state of `<element>_text_entity`), `manual` (`<element>_text`), `count_of` (2/3 on), `count_on` (2 on), `count_off` (1 off). |
+| `<element>_span` | 1 (2 with text) | Width in columns. |
+| `<element>_sort` | by state | Dialog sorting for `openings`, `locks`, `switches`, `covers`: `manual`, `alpha`, `state`, `recent`. |
+| `<element>_tap_action`, `_double_tap_action`, `_hold_action` | `more-info` (summary icons open their dialog) | Any Home Assistant action: `more-info`, `navigate`, `toggle`, `perform-action`, `url`, `fire-dom-event`, `none`. |
+| `power_confirm` | false | Ask for confirmation before the On/Off button switches. |
+| `batteries_limit` | 10 | Battery level (%) below which the battery icon appears. |
+| `media_nowplaying`, `media_nowplaying_label` | false, "Now playing" | Show the extra row *Now playing: App - Artist - Title*. |
+
+### Custom buttons (`buttons`, up to 5)
+
+`icon`, `entity` (optional, sets the state), `color` (when active), `visibility`, `display`, `text_mode`, `text_entity`, `text`, `span`, `tap_action`, `double_tap_action`, `hold_action`.
+
+### Alarms (`alarms`, up to 5)
+
+| Option | Description |
+|---|---|
+| `entity`, `attribute` | The entity and optionally one of its attributes (for example `temperature`, `volume_level` in %). |
+| `trigger` | `below`, `above` (with `value`), `outside` (with `from` and `to`), `true`, `false`. |
+| `show` | `icon`, `icon_big`, `card`, `card_icon`, `card_text`, `card_text_icon`, `text`, `text_icon`. |
+| `effect` | `pulse` or `static`. |
+| `icon`, `color` | Alarm icon and color (default red). |
+| `text` | Alarm text with placeholders `{value}`, `{limit}`, `{name}`, `{sensor.xyz}` (state) and `{sensor.xyz\|attribute}`. |
+| `tap_action`, `double_tap_action`, `hold_action` | Actions of the alarm icon. |
+
+### Order and rows
+
+| Option | Description |
+|---|---|
+| `layout_order` | List of element ids in the order they are placed (set by drag and drop in the editor). Ids: `nowplaying`, `light`, `temp`, `humidity`, `co2`, `openings`, `locks`, `switches`, `covers`, `batteries`, `offline`, `media`, `presence`, `btn1` to `btn5`, `alarm1` to `alarm5`. |
+| `layout_rows` | Map of element id to row, for example `{temp: 1, nowplaying: 2}`. Row 1 sits between the name and the On/Off button, other rows start at 2. Not listed = automatic. |
+
+### Appearance
+
+| Option | Default | Description |
+|---|---|---|
+| `column_width` | 44 | Fixed column width in px. The number of columns follows the card width (0 = share the width). |
+| `gap`, `gap_x`, `gap_y` | 6 | Spacing between icons in px. |
+| `padding` | 10 | Inner padding in px (at least 4). |
+| `radius` | theme | Corner radius in px. |
+| `bar_opacity` | 0.35 | Opacity of the light bar. |
+| `row_height`, `icon_size`, `name_size` | 40, 22, 15 | Sizes in px. |
+| `columns` | 0 | Maximum number of columns (0 = as many as fit). |
+| `grid_align` | `start` | `start`, `center`, `end` (with fixed column width). |
+| `accent_fallback` | `255,183,77` | Bar color when the light has no color information (R,G,B). |
+
+### Popups with browser_mod
+
+Windows/doors, locks, switches, shutters, batteries, offline devices and the On/Off list open a built-in dialog. To use your own popup card instead, give the element a `tap_action` of type `perform-action` with `browser_mod.popup`, or `fire-dom-event`:
+
+```yaml
+openings_tap_action:
+  action: fire-dom-event
+  browser_mod:
+    service: browser_mod.popup
+    data:
+      title: Windows
+      content:
+        type: entities
+        entities:
+          - binary_sensor.window_living_room
+```
+
+## Languages
+
+The card, the editor and all dialogs use the language of your Home Assistant. Language files live in [`translations/`](translations): `en.json`, `de.json`, `es.json`, `it.json`. A native speaker can improve a file with a simple pull request. See [translations/README.md](translations/README.md). New languages are welcome: copy `en.json`, translate the values, and open a pull request.
+
+## Compatibility and status
+
+* Works as a card in any dashboard view (masonry and sections). It needs a current Home Assistant; the editor uses the standard form components (expandable sections, action, color and attribute selectors).
+* RoomPilot is checked by an automated test suite in a mocked Home Assistant (`python tools/test.py`). Please report anything that behaves differently on your system, ideally with your card YAML and the browser console output.
+* Performance: the card only recalculates when one of its own entities changes, so it stays light on wall panels. Details in [`AGENTS.md`](AGENTS.md).
+
+## Development
+
+* Source: `src/roompilot-card.src.js`. Build the single file Home Assistant loads with `python tools/build.py` (embeds the language files).
+* Test harness, screenshots and benchmark: [`tools/`](tools/README.md).
+* Architecture and decisions for contributors and AI agents: [`AGENTS.md`](AGENTS.md). A mini card is planned: [`AGENTS-MiniView.md`](AGENTS-MiniView.md).
+
+## Support
+
+RoomPilot is free and developed in spare time. If it makes your dashboard better, a small donation is very welcome:
+
+<p align="center"><a href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4"><img src="https://img.shields.io/badge/Donate%20with-PayPal-00457C?style=for-the-badge&logo=paypal" alt="Donate with PayPal"></a></p>
+
+Bugs and ideas: please open an [issue](https://github.com/albummi/roompilot-card/issues).
+
+## Credits
+
+RoomPilot is an independent implementation, inspired by [navroom-card](https://github.com/smarthomebutbetter/navroom-card) (smarthomebutbetter), [status-card](https://github.com/xBourner/status-card) (xBourner) and [button-card](https://github.com/custom-cards/button-card) (RomRider). Icons in the test harness: Material Design Icons (Pictogrammers, Apache-2.0).
+
+## License
+
+[MIT](LICENSE)
