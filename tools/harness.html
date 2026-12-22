@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoomPilot test harness</title>
+<!--
+  Test-Umgebung mit nachgebautem Home Assistant (ha-card, ha-icon, ha-form, hass-Objekt).
+  Aufruf: harness.html?scene=hero&theme=dark&lang=en   (Szenen siehe SCENES unten)
+  Die Screenshots entstehen mit run.py. Es ist KEIN echtes Home Assistant: Schriften, Theme-Details und
+  vor allem der Editor (ha-form wird hier stark vereinfacht nachgebaut) weichen vom Original ab.
+-->
+<style>
+  body{margin:0;font-family:Roboto,"Segoe UI",system-ui,sans-serif;background:var(--primary-background-color);color:var(--primary-text-color)}
+  body.dark{--primary-background-color:#111318;--card-background-color:#1e2128;--primary-text-color:#e4e6eb;--secondary-text-color:#9aa0ad;--divider-color:rgba(255,255,255,.14);--primary-color:#03a9f4;--text-primary-color:#fff;
+    --error-color:#f2614f;--warning-color:#ffa726;--success-color:#4caf50;--info-color:#2f9bff}
+  body.light{--primary-background-color:#eef0f3;--card-background-color:#ffffff;--primary-text-color:#1f2328;--secondary-text-color:#6b7280;--divider-color:rgba(0,0,0,.12);--primary-color:#0288d1;--text-primary-color:#fff;
+    --error-color:#db4437;--warning-color:#f29900;--success-color:#2e9e45;--info-color:#1976d2}
+  #stage{display:inline-flex;flex-direction:column;gap:14px;padding:18px;box-sizing:border-box;width:var(--stage-w,460px);background:var(--primary-background-color)}
+  /* Mock-Editor */
+  .mf{font-size:14px}
+  .mf details{border:1px solid var(--divider-color);border-radius:12px;margin:8px 0;background:transparent}
+  .mf summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-weight:500}
+  .mf summary::after{content:"⌄";margin-left:auto;color:var(--secondary-text-color)}
+  .mf details[open]>summary::after{content:"⌃"}
+  .mf .in{padding:2px 14px 12px}
+  .mf .fld{margin:10px 0;padding:6px 12px;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);border-bottom:1px solid var(--secondary-text-color)}
+  .mf .fld small{display:block;color:var(--secondary-text-color);font-size:12px}
+  .mf .fld .v{min-height:22px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+  .mf .fld .v.ph{color:var(--secondary-text-color)}
+  .mf .help{color:var(--secondary-text-color);font-size:12px;margin:-6px 0 8px 12px}
+  .mf .tg{display:flex;align-items:center;justify-content:space-between;margin:10px 4px}
+  .mf .sw{width:36px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color) 30%,transparent);position:relative}
+  .mf .sw.on{background:var(--primary-color)}
+  .mf .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .mf .sw.on::after{left:18px}
+  .mf .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .rsc-ed-p{display:block;margin:8px 0}
+</style>
+<script src="mdi-icons.js"></script>
+<script>
+  const _lang = new URLSearchParams(location.search).get("lang") || "en";
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes(){return ["icon"]}
+    constructor(){super();this.attachShadow({mode:"open"});this.shadowRoot.innerHTML='<style>:host{display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%;fill:currentColor}</style><div class="w" style="display:contents"></div>';}
+    set icon(v){this._i=v;this._r()}
+    get icon(){return this._i}
+    attributeChangedCallback(n,o,v){this._i=v;this._r()}
+    connectedCallback(){this._r()}
+    _r(){const d=window.MDI[String(this._i||"").replace("mdi:","")];this.shadowRoot.querySelector(".w").innerHTML=d?`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`:""}
+  });
+  customElements.define("ha-card", class extends HTMLElement {
+    connectedCallback(){
+      const s=this.style;
+      s.display="block";s.background="var(--card-background-color)";s.boxShadow="0 1px 3px rgba(0,0,0,.25)";
+      if(!s.borderRadius)s.borderRadius="14px";
+    }
+  });
+  // Vereinfachter Nachbau von ha-expansion-panel (nur Darstellung)
+  customElements.define("ha-expansion-panel", class extends HTMLElement {
+    connectedCallback(){
+      if(this._done) return; this._done=true;
+      const header=this.querySelector(':scope > [slot=header]');
+      const d=document.createElement('details'); const sm=document.createElement('summary');
+      if(header){ sm.appendChild(header); header.removeAttribute('slot'); header.style.display='contents'; } else sm.textContent=this.header||'';
+      const inner=document.createElement('div'); inner.className='in';
+      [...this.childNodes].forEach(n=>inner.appendChild(n));
+      d.append(sm,inner); this.appendChild(d); this.classList.add('mf');
+      const title=(sm.textContent||'').trim();
+      if((window.__open||[]).includes(title)) d.open=true;
+    }
+  });
+  // Vereinfachter Nachbau von ha-form: stellt Schema und Daten nur dar (keine Bedienung)
+  customElements.define("ha-form", class extends HTMLElement {
+    set schema(v){this._s=v;this._r()} get schema(){return this._s}
+    set data(v){this._d=v;this._r()} get data(){return this._d}
+    set hass(v){this._h=v}
+    _r(){
+      if(!this._s||!this._d) return; this.classList.add('mf'); this.innerHTML='';
+      const build=(items,parent)=>{ items.forEach(it=>{
+        if(it.type==='expandable'){
+          const d=document.createElement('details'); const sm=document.createElement('summary');
+          sm.innerHTML=`<ha-icon icon="${it.icon||''}" style="color:var(--secondary-text-color)"></ha-icon><span></span>`; sm.querySelector('span').textContent=it.title;
+          const inner=document.createElement('div'); inner.className='in'; d.append(sm,inner); parent.appendChild(d);
+          if(window.__open?window.__open.includes(it.title):it.expanded) d.open=true;
+          build(it.schema,inner);
+        } else if(it.type==='grid'){ const g=document.createElement('div'); g.className='grid'; parent.appendChild(g); build(it.schema,g); }
+        else { parent.appendChild(this._field(it)); const h=this.computeHelper&&this.computeHelper(it); if(h){const e=document.createElement('div');e.className='help';e.textContent=h;parent.appendChild(e);} }
+      });};
+      build(this._s,this);
+    }
+    _field(it){
+      const label=this.computeLabel?this.computeLabel(it):it.name; const val=this._d[it.name]; const sel=it.selector||{};
+      const wrap=document.createElement('div');
+      if(sel.boolean){ wrap.className='tg'; wrap.innerHTML=`<span></span><div class="sw ${val?'on':''}"></div>`; wrap.querySelector('span').textContent=label; return wrap; }
+      wrap.className='fld'; let shown=val;
+      if(sel.select){ const o=(sel.select.options||[]).find(x=>x.value===val); shown=o?o.label:val; }
+      if(Array.isArray(val)) shown=val.join(', ');
+      if(val&&typeof val==='object'&&!Array.isArray(val)) shown=val.action||JSON.stringify(val);
+      const has=shown!==undefined&&shown!==''&&shown!==null;
+      wrap.innerHTML=`<small></small><div class="v ${has?'':'ph'}"><span></span>${sel.select?'<span>▾</span>':''}</div>`;
+      wrap.querySelector('small').textContent=label; wrap.querySelector('.v span').textContent=has?shown:'';
+      return wrap;
+    }
+  });
+</script>
+<script src="../roompilot-card.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get("theme") || "dark";
+const scene = q.get("scene") || "hero";
+document.body.classList.add(theme);
+if (q.get("w")) document.getElementById("stage").style.setProperty("--stage-w", q.get("w") + "px");
+
+const ST = (id, state, attributes = {}) => ({ entity_id: id, state, last_changed: new Date(Date.now() - 3 * 3600e3).toISOString(), attributes: { friendly_name: id.split(".")[1].replace(/_/g, " "), ...attributes } });
+function states(over = {}) {
+  const base = {
+    "light.living_room": ST("light.living_room", "on", { friendly_name: "Living room light", brightness: 153, rgb_color: [255, 160, 60] }),
+    "sensor.temp": ST("sensor.temp", "21.5", { friendly_name: "Temperature", unit_of_measurement: "°C", device_class: "temperature" }),
+    "sensor.hum": ST("sensor.hum", "46", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }),
+    "sensor.co2": ST("sensor.co2", "820", { friendly_name: "CO2", unit_of_measurement: "ppm", device_class: "carbon_dioxide" }),
+    "binary_sensor.window_terrace": ST("binary_sensor.window_terrace", "on", { friendly_name: "Terrace window", device_class: "window" }),
+    "binary_sensor.window_street": ST("binary_sensor.window_street", "off", { friendly_name: "Street window", device_class: "window" }),
+    "binary_sensor.door_terrace": ST("binary_sensor.door_terrace", "off", { friendly_name: "Terrace door", device_class: "door" }),
+    "lock.front_door": ST("lock.front_door", "locked", { friendly_name: "Front door" }),
+    "lock.side_door": ST("lock.side_door", "locked", { friendly_name: "Side door" }),
+    "media_player.apple_tv": ST("media_player.apple_tv", "playing", { friendly_name: "Apple TV", app_name: "Spotify", media_artist: "Daft Punk", media_title: "Something About Us", volume_level: 0.4 }),
+    "binary_sensor.presence": ST("binary_sensor.presence", "on", { friendly_name: "Presence living room", device_class: "occupancy" }),
+    "person.anna": ST("person.anna", "home", { friendly_name: "Anna" }),
+    "vacuum.roborock": ST("vacuum.roborock", "cleaning", { friendly_name: "Roborock" }),
+    "switch.tv_socket": ST("switch.tv_socket", "on", { friendly_name: "TV socket" }),
+    "switch.floor_lamp": ST("switch.floor_lamp", "off", { friendly_name: "Floor lamp" }),
+    "switch.router": ST("switch.router", "on", { friendly_name: "Router" }),
+    "cover.blind_left": ST("cover.blind_left", "open", { friendly_name: "Blind left", current_position: 60 }),
+    "cover.blind_right": ST("cover.blind_right", "closed", { friendly_name: "Blind right", current_position: 0 }),
+    "sensor.batt_remote": ST("sensor.batt_remote", "8", { friendly_name: "Remote control", unit_of_measurement: "%", device_class: "battery" }),
+    "sensor.batt_thermostat": ST("sensor.batt_thermostat", "55", { friendly_name: "Thermostat", unit_of_measurement: "%", device_class: "battery" }),
+    "sensor.batt_door": ST("sensor.batt_door", "unavailable", { friendly_name: "Door sensor", unit_of_measurement: "%", device_class: "battery" }),
+    "sensor.hall_temp": ST("sensor.hall_temp", "unavailable", { friendly_name: "Hall temperature" }),
+    "sensor.hall_batt": ST("sensor.hall_batt", "unavailable", { friendly_name: "Hall battery" }),
+    "climate.heating": ST("climate.heating", "heat", { friendly_name: "Heating", current_temperature: 20.5, current_humidity: 45 }),
+    "sensor.outside": ST("sensor.outside", "3.5", { friendly_name: "Outside", unit_of_measurement: "°C", device_class: "temperature" }),
+  };
+  return { ...base, ...over };
+}
+function makeHass(S) {
+  const entities = {};
+  const devOf = { "sensor.hall_temp": "dev_hall", "sensor.hall_batt": "dev_hall" };
+  Object.keys(S).forEach((id) => (entities[id] = { area_id: "living", ...(devOf[id] ? { device_id: devOf[id] } : {}), ...(id.includes("batt") ? { entity_category: "diagnostic" } : {}) }));
+  return {
+    language: _lang, states: S, entities, devices: { dev_hall: { name: "Zigbee sensor hall" } },
+    areas: { living: { name: "Living room", icon: "mdi:sofa" }, kitchen: { name: "Kitchen", icon: "mdi:silverware-fork-knife" }, bedroom: { name: "Bedroom", icon: "mdi:bed" } },
+    callService() {},
+    formatEntityState: (st) => {
+      const map = { playing: "Playing", paused: "Paused", idle: "Idle", off: "Off", on: "On", cleaning: "Cleaning", home: "Home" };
+      return (map[st.state] || st.state) + (st.attributes.unit_of_measurement ? " " + st.attributes.unit_of_measurement : "");
+    },
+  };
+}
+
+const C = (o) => ({ type: "custom:roompilot-card", area: "living", ...o });
+const HERO = C({ power_entities: ["light.living_room", "switch.tv_socket"], media_nowplaying: true, btn_dummy: 0,
+  buttons: [{ icon: "mdi:robot-vacuum", entity: "vacuum.roborock" }],
+  layout_rows: { temp: 2, humidity: 2, co2: 2, light: 2 } });
+const off = { "light.living_room": ST("light.living_room", "off", { friendly_name: "Living room light" }), "media_player.apple_tv": ST("media_player.apple_tv", "idle", { friendly_name: "Apple TV" }), "binary_sensor.window_terrace": ST("binary_sensor.window_terrace", "off", { friendly_name: "Terrace window", device_class: "window" }), "vacuum.roborock": ST("vacuum.roborock", "docked", { friendly_name: "Roborock" }), "switch.tv_socket": ST("switch.tv_socket", "off", { friendly_name: "TV socket" }) };
+const low = { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) };
+const paused = { "media_player.apple_tv": ST("media_player.apple_tv", "paused", { friendly_name: "Apple TV", app_name: "Spotify", media_artist: "Daft Punk", media_title: "Something About Us" }) };
+const netflix = { "media_player.apple_tv": ST("media_player.apple_tv", "playing", { friendly_name: "Apple TV", app_name: "Netflix" }) };
+
+const SCENES = {
+  hero: { cards: [{ cfg: HERO }] },
+  "hero-light": { cards: [{ cfg: HERO }] },
+  off: { cards: [{ cfg: HERO, states: off }] },
+  responsive: { w: 560, cards: [
+    { cfg: C({ name: "Narrow", media_nowplaying: true }), width: 300 }, { cfg: C({ name: "Medium", media_nowplaying: true }), width: 420 }, { cfg: C({ name: "Wide", media_nowplaying: true }), width: 520 } ] },
+  header: { w: 600, cards: [
+    { cfg: C({ name: "Left", header_align: "left", layout_rows: { temp: 1, humidity: 1 }, temp_display: "icon", humidity_display: "icon", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", co2_visibility: "hidden", light_visibility: "hidden" }) },
+    { cfg: C({ name: "Center", header_align: "center", layout_rows: { temp: 1, humidity: 1 }, temp_display: "icon", humidity_display: "icon", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", co2_visibility: "hidden", light_visibility: "hidden" }) },
+    { cfg: C({ name: "Right", header_align: "right", layout_rows: { temp: 1, humidity: 1 }, temp_display: "icon", humidity_display: "icon", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", co2_visibility: "hidden", light_visibility: "hidden" }) } ] },
+  nowplaying: { w: 480, cards: [
+    { cfg: C({ media_nowplaying: true, layout_rows: { nowplaying: 1 }, openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", name_hide: true }) },
+    { cfg: C({ media_nowplaying: true, openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden" }), states: paused },
+    { cfg: C({ media_nowplaying: true, openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden" }), states: netflix } ] },
+  alarms: { w: 480, cards: [
+    { cfg: C({ alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "card_text_icon", effect: "static", icon: "mdi:water-alert", text: "Alarm, humidity is currently {sensor.hum}, limit is {limit}%" }], openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden" }), states: low },
+    { cfg: C({ alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "icon_big", effect: "static", icon: "mdi:water-alert" }], openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden" }), states: low } ] },
+  plain: { w: 600, cards: [
+    { cfg: C({ name: "Text, no background", layout_rows: { temp: 1, humidity: 1, co2: 1 }, header_align: "right", name_span: 3, temp_display: "text_plain", humidity_display: "text_plain", co2_display: "text_plain", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Icon and text, no background", layout_rows: { temp: 1, humidity: 1, co2: 1 }, header_align: "right", name_span: 3, temp_display: "icon_text_plain", humidity_display: "icon_text_plain", co2_display: "icon_text_plain", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Icon and text", layout_rows: { temp: 1, humidity: 1, co2: 1 }, header_align: "right", name_span: 3, temp_display: "icon_text", humidity_display: "icon_text", co2_display: "icon_text", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }) },
+  ] },
+  "dlg-power": { w: 480, open: "power", cards: [{ cfg: C({ power_entities: ["light.living_room", "switch.tv_socket", "switch.router"] }) }] },
+  "dlg-openings": { w: 480, open: "openings", cards: [{ cfg: C({}) }] },
+  "dlg-locks": { w: 480, open: "locks", states: { "lock.side_door": ST("lock.side_door", "unlocked", { friendly_name: "Side door" }) }, cards: [{ cfg: C({}) }] },
+  "dlg-switches": { w: 480, open: "switches", cards: [{ cfg: C({}) }] },
+  "dlg-covers": { w: 480, open: "covers", cards: [{ cfg: C({}) }] },
+  "dlg-batteries": { w: 480, open: "batteries", cards: [{ cfg: C({}) }] },
+  "dlg-offline": { w: 480, open: "offline", cards: [{ cfg: C({}) }] },
+  styles: { w: 560, cards: [
+    { cfg: C({ name: "Icon only", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, temp_display: "icon", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", co2_visibility: "hidden", humidity_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Icon and text", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, temp_display: "icon_text", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", co2_visibility: "hidden", humidity_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Text only", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, temp_display: "text", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", co2_visibility: "hidden", humidity_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Text only, no background", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, temp_display: "text_plain", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", co2_visibility: "hidden", humidity_visibility: "hidden", power_visibility: "hidden" }) },
+    { cfg: C({ name: "Icon and text, no background", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, temp_display: "icon_text_plain", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", presence_visibility: "hidden", media_visibility: "hidden", light_visibility: "hidden", co2_visibility: "hidden", humidity_visibility: "hidden", power_visibility: "hidden" }) },
+  ] },
+  "editor-entities": { editor: { cfg: { type: "custom:roompilot-card", area: "living", openings_include: ["binary_sensor.garage_door"], openings_exclude: ["binary_sensor.window_street"], light_source: "manual", light_entity: "light.living_room" }, open: ["Windows / doors", "Light"], w: 520 } },
+  bar: { w: 520, cards: [
+    { cfg: C({ name: "20 % - blue", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden" }), states: { "light.living_room": ST("light.living_room", "on", { friendly_name: "Living room light", brightness: 51, rgb_color: [80,140,255] }) } },
+    { cfg: C({ name: "50 % - green", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden" }), states: { "light.living_room": ST("light.living_room", "on", { friendly_name: "Living room light", brightness: 128, rgb_color: [90,200,120] }) } },
+    { cfg: C({ name: "100 % - warm white", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden" }), states: { "light.living_room": ST("light.living_room", "on", { friendly_name: "Living room light", brightness: 255, rgb_color: [255,200,120] }) } } ] },
+  visibility: { w: 520, cards: [
+    { cfg: C({ name: "All windows closed", openings_visibility: "active", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden" }), states: { "binary_sensor.window_terrace": ST("binary_sensor.window_terrace", "off", { friendly_name: "Terrace window", device_class: "window" }) } },
+    { cfg: C({ name: "One window open", openings_visibility: "active", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden" }) } ] },
+  "alarm-modes": { w: 560, cards: [
+    { cfg: C({ name: "Icon in the grid", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "icon", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } },
+    { cfg: C({ name: "Large icon", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "icon_big", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } },
+    { cfg: C({ name: "Whole card", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "card", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } },
+    { cfg: C({ name: "Whole card and icon", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "card_icon", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } },
+    { cfg: C({ name: "Whole card and text", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "card_text", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } },
+    { cfg: C({ name: "Text and icon", alarms: [{ entity: "sensor.hum", trigger: "below", value: 50, show: "text_icon", effect: "static", icon: "mdi:water-alert", text: "Humidity is {sensor.hum}, limit is {limit}%" }], temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", light_visibility: "hidden", power_visibility: "hidden" }), states: { "sensor.hum": ST("sensor.hum", "31", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }) } } ] },
+  "text-modes": { w: 560, cards: [
+    { cfg: C({ name: "Active of total: 2/3 on", layout_rows: { power: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_display: "icon_text", power_text_mode: "count_of", power_entities: ["light.living_room", "switch.tv_socket", "switch.router"] }), states: { "switch.router": ST("switch.router", "off", { friendly_name: "Router" }) } },
+    { cfg: C({ name: "Active count: 2 on", layout_rows: { power: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_display: "icon_text", power_text_mode: "count_on", power_entities: ["light.living_room", "switch.tv_socket", "switch.router"] }), states: { "switch.router": ST("switch.router", "off", { friendly_name: "Router" }) } },
+    { cfg: C({ name: "Inactive count: 1 off", layout_rows: { power: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", temp_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_display: "icon_text", power_text_mode: "count_off", power_entities: ["light.living_room", "switch.tv_socket", "switch.router"] }), states: { "switch.router": ST("switch.router", "off", { friendly_name: "Router" }) } },
+    { cfg: C({ name: "Entity name", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden", temp_display: "icon_text", temp_span: 3, temp_text_mode: "title" }) },
+    { cfg: C({ name: "State of another entity", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden", temp_display: "icon_text", temp_text_mode: "entity", temp_text_entity: "sensor.outside" }) },
+    { cfg: C({ name: "Manual text", layout_rows: { temp: 1 }, header_align: "right", name_span: 5, light_visibility: "hidden", humidity_visibility: "hidden", co2_visibility: "hidden", openings_visibility: "hidden", locks_visibility: "hidden", switches_visibility: "hidden", covers_visibility: "hidden", batteries_visibility: "hidden", offline_visibility: "hidden", media_visibility: "hidden", presence_visibility: "hidden", power_visibility: "hidden", temp_display: "icon_text", temp_text_mode: "manual", temp_text: "Cosy" }) } ] },
+  "dlg-confirm": { w: 480, open: "confirm", cards: [{ cfg: C({ power_confirm: true, power_entities: ["light.living_room", "switch.tv_socket"] }) }] },
+  "editor-design": { editor: { cfg: { type: "custom:roompilot-card", area: "living" }, open: ["Appearance", "More spacing and sizes"], w: 520 } },
+  flow: { cards: [{ cfg: C({ media_nowplaying: true }) }] },
+  /* Editor (vereinfachte Darstellung) */
+  "editor-general": { editor: { cfg: { type: "custom:roompilot-card", area: "living", name: "Living room", header_align: "right" }, open: ["General", "Click on the card (bar)"], w: 520 } },
+  "editor-element": { editor: { cfg: { type: "custom:roompilot-card", area: "living", light_display: "icon_text" }, open: ["Light", "Appearance", "Actions"], w: 520 } },
+  "editor-alarms": { editor: { cfg: { type: "custom:roompilot-card", area: "living", alarms: [{ icon: "mdi:water-alert", entity: "sensor.hum", trigger: "below", value: 50, show: "card_text_icon", text: "Alarm, humidity is currently {sensor.hum}, limit is {limit}%" }] }, open: ["Alarms", "Alarm 1"], w: 520 } },
+  "editor-order": { editor: { cfg: { type: "custom:roompilot-card", area: "living", media_nowplaying: true, buttons: [{ icon: "mdi:robot-vacuum", entity: "vacuum.roborock" }], layout_rows: { temp: 1, humidity: 1, nowplaying: 2 } }, open: ["Order and rows"], w: 520 } },
+  "editor-buttons": { editor: { cfg: { type: "custom:roompilot-card", area: "living", buttons: [{ icon: "mdi:robot-vacuum", entity: "vacuum.roborock" }] }, open: ["Custom buttons", "Button 1", "Appearance"], w: 520 } },
+};
+
+if (scene === 'marketing') {
+  document.body.classList.add('dark');
+  const states0 = makeHass(states());
+  const mk = (cfg, over) => { const el = document.createElement('roompilot-card'); el.setConfig(cfg); el.style.width = '540px'; document.getElementById('market-cards').appendChild(el); el.hass = over ? makeHass(states(over)) : states0; return el; };
+  const m = document.createElement('div'); m.id = 'market';
+  m.style.cssText = 'width:1200px;height:630px;box-sizing:border-box;padding:0 56px;display:flex;gap:44px;align-items:center;background:linear-gradient(135deg,#0f1220 0%,#1b2340 55%,#2b1f3f 100%);color:#fff;overflow:hidden;font-family:Roboto,Segoe UI,sans-serif';
+  m.innerHTML = '<div style="flex:1"><div style="font-size:64px;font-weight:800;letter-spacing:-1px">RoomPilot</div><div style="font-size:26px;margin:6px 0 26px;color:#c9d1ff">The room card for Home Assistant</div><ul style="list-style:none;padding:0;margin:0;font-size:20px;line-height:1.9;color:#e8ebff"><li>Light bar in the color of your light</li><li>Windows, locks, batteries, offline devices</li><li>Alarms, now playing, custom buttons</li><li>Visual editor · 4 languages · free</li></ul></div><div id="market-cards" style="display:flex;flex-direction:column;gap:14px"></div>';
+  document.body.appendChild(m);
+  const hide = { openings_visibility: 'hidden', locks_visibility: 'hidden', switches_visibility: 'hidden', covers_visibility: 'hidden', batteries_visibility: 'hidden', offline_visibility: 'hidden', presence_visibility: 'hidden' };
+  const V2 = q.get('v') === '2';
+  if (q.get('v') === '3') {
+    m.querySelector('div div:nth-child(2)').textContent = 'The light bar shows your light';
+    m.querySelector('ul').innerHTML = '<li>Bar fills with the brightness</li><li>Colored like your light</li><li>Phones, tablets and wall panels</li><li>Free · HACS · 4 languages</li>';
+    const hideB = { temp_visibility: 'hidden', humidity_visibility: 'hidden', co2_visibility: 'hidden', openings_visibility: 'hidden', locks_visibility: 'hidden', switches_visibility: 'hidden', covers_visibility: 'hidden', batteries_visibility: 'hidden', offline_visibility: 'hidden', media_visibility: 'hidden', presence_visibility: 'hidden', power_visibility: 'hidden' };
+    const lt = (b, rgb) => ({ 'light.living_room': ST('light.living_room', 'on', { friendly_name: 'Light', brightness: b, rgb_color: rgb }) });
+    mk(C({ name: 'Bedroom', icon: 'mdi:bed', ...hideB }), lt(51, [80, 140, 255]));
+    mk(C({ name: 'Kitchen', icon: 'mdi:silverware-fork-knife', ...hideB }), lt(128, [90, 200, 120]));
+    mk(C({ name: 'Living room', ...hideB }), lt(230, [255, 190, 100]));
+  } else if (V2) {
+    m.querySelector('div div:nth-child(2)').textContent = 'Alarms, Now Playing & your own buttons';
+    m.querySelector('ul').innerHTML = '<li>Alarms as icon, big icon or whole card</li><li>Now Playing row with scrolling text</li><li>Icons in row 1, aligned your way</li><li>Windows, locks, batteries, offline list</li>';
+    const hide2 = { openings_visibility: 'hidden', locks_visibility: 'hidden', switches_visibility: 'hidden', covers_visibility: 'hidden', batteries_visibility: 'hidden', offline_visibility: 'hidden', presence_visibility: 'hidden' };
+    mk(C({ name: 'Living room', media_nowplaying: true, layout_rows: { nowplaying: 2 }, ...hide2, co2_visibility: 'hidden', humidity_visibility: 'hidden' }));
+    mk(C({ name: 'Bathroom', icon: 'mdi:shower', alarms: [{ entity: 'sensor.hum', trigger: 'below', value: 50, show: 'icon_big', effect: 'static', icon: 'mdi:water-alert' }], ...hide2, media_visibility: 'hidden' }), { 'sensor.hum': ST('sensor.hum', '31', { friendly_name: 'Humidity', unit_of_measurement: '%', device_class: 'humidity' }) });
+  } else {
+  mk(C({ power_entities: ['light.living_room', 'switch.tv_socket'], media_nowplaying: true, buttons: [{ icon: 'mdi:robot-vacuum', entity: 'vacuum.roborock' }] }));
+    mk(C({ name: 'Bathroom', icon: 'mdi:shower', alarms: [{ entity: 'sensor.hum', trigger: 'below', value: 50, show: 'card_text_icon', effect: 'static', icon: 'mdi:water-alert', text: 'Alarm, humidity is currently {sensor.hum}, limit is {limit}%' }], ...hide, media_visibility: 'hidden' }), { 'sensor.hum': ST('sensor.hum', '31', { friendly_name: 'Humidity', unit_of_measurement: '%', device_class: 'humidity' }) });
+  }
+  window.__ready = true;
+  throw new Error('marketing-ready');
+}
+const sc = SCENES[scene];
+const stage = document.getElementById("stage");
+if (sc.w) stage.style.setProperty("--stage-w", sc.w + "px");
+window.__cards = [];
+if (sc.editor) {
+  window.__open = sc.editor.open || [];
+  stage.style.setProperty("--stage-w", (sc.editor.w || 520) + "px");
+  const hass = makeHass(states());
+  const ed = document.createElement("roompilot-card-editor");
+  ed.hass = hass;
+  ed.setConfig(sc.editor.cfg);
+  stage.appendChild(ed);
+  window.__editor = ed;
+} else {
+  const baseHass = makeHass(states(sc.states));
+  window.__hass = baseHass;
+  sc.cards.forEach((entry) => {
+    const hass = entry.states ? makeHass(states({ ...(sc.states || {}), ...entry.states })) : baseHass;
+    const el = document.createElement("roompilot-card");
+    el.setConfig(entry.cfg);
+    if (entry.width) el.style.width = entry.width + "px";
+    stage.appendChild(el);
+    el.hass = hass;
+    window.__cards.push(el);
+  });
+  if (sc.open) {
+    const card = window.__cards[0];
+    const t = (sc.open === "power" || sc.open === "confirm") ? card._els.power.el : card._els[sc.open].el;
+    if (sc.open === "confirm") { const pb = card._els.power.el.querySelector(".pbtn"); pb.dispatchEvent(new Event("pointerdown", { bubbles: true })); pb.dispatchEvent(new Event("pointerup", { bubbles: true })); }
+    else if (sc.open === "power") card._openDlg("power");
+    else { t.dispatchEvent(new Event("pointerdown", { bubbles: true })); t.dispatchEvent(new Event("pointerup", { bubbles: true })); }
+  }
+}
+window.__ready = true;
+</script>
+</body>
+</html>

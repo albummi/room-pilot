@@ -1,0 +1,15 @@
+# Tools
+
+Everything here is for development. Home Assistant does not need it.
+
+| File | Purpose |
+|---|---|
+| `build.py` | Builds `roompilot-card.js` from `src/roompilot-card.src.js` and `translations/*.json`. Checks that all language files have the same keys. |
+| `harness.html` | Test page with a mocked Home Assistant (`ha-card`, `ha-icon`, simplified `ha-form`, mock `hass`). `harness.html?scene=hero&theme=dark&lang=en` |
+| `test.py` | **All automatic checks** (build is current, language files, editor labels in 4 languages, layout, entity selection, alarms, now playing, dialogs, performance guard). Run before every release: `python tools/test.py`. |
+| `perf_frames.py` | Browser work (script, layout, style) while dimming, with optional CPU throttling: `python tools/perf_frames.py 6 6`. |
+| `run.py` | Creates all screenshots in `docs/screenshots/` with the English language file (needs `pip install playwright` and `playwright install chromium`). |
+| `bench.py` | Performance measurement (updates per card, forced layout reads) with many cards and entities. |
+| `mdi-icons.js` | The Material Design Icons the harness needs (Pictogrammers, Apache-2.0). |
+
+Notes: the card screenshots show the real card in the mock environment. The editor screenshots use a simplified rendering of `ha-form` and only show structure and labels. For marketing material, real screenshots from your own Home Assistant look best.

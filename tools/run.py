@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Erzeugt die Screenshots (englische Oberfläche) aus tools/harness.html.
+
+Voraussetzung:  pip install playwright && playwright install chromium
+Aufruf:         python tools/run.py            (schreibt nach docs/screenshots/)
+
+Die Karten-Bilder zeigen die echte Karte in einer nachgebauten Home-Assistant-Umgebung (Mock-Entitäten).
+Die Editor-Bilder (editor-*.png) sind eine vereinfachte Darstellung: ha-form wird hier nur nachgebaut.
+Für Marketing und die Dokumentation empfehlen sich zusätzlich echte Screenshots aus dem eigenen Home Assistant.
+"""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT.parent / "docs" / "screenshots"
+OUT.mkdir(parents=True, exist_ok=True)
+URL = (ROOT / "harness.html").as_uri()
+
+# Dateiname -> (Szene, Theme, Ziel)
+#   Ziel: "stage" = ganze Fläche, "dialog" = nur der Dialog, "panel:<Titel>" = ein Editor-Abschnitt
+SHOTS = {
+    "card-hero-dark.png": ("hero", "dark", "stage"),
+    "card-hero-light.png": ("hero", "light", "stage"),
+    "card-light-off.png": ("off", "dark", "stage"),
+    "card-responsive.png": ("responsive", "dark", "stage"),
+    "card-header-icons.png": ("header", "dark", "stage"),
+    "card-now-playing.png": ("nowplaying", "dark", "stage"),
+    "card-alarms.png": ("alarms", "dark", "stage"),
+    "card-text-plain.png": ("plain", "dark", "stage"),
+    "card-display-styles.png": ("styles", "dark", "stage"),
+    "card-light-bar.png": ("bar", "dark", "stage"),
+    "card-visibility-active.png": ("visibility", "dark", "stage"),
+    "card-alarm-modes.png": ("alarm-modes", "dark", "stage"),
+    "card-text-modes.png": ("text-modes", "dark", "stage"),
+    "dialog-confirm.png": ("dlg-confirm", "dark", "dialog"),
+    "dialog-power.png": ("dlg-power", "dark", "dialog"),
+    "dialog-openings.png": ("dlg-openings", "dark", "dialog"),
+    "dialog-locks.png": ("dlg-locks", "dark", "dialog"),
+    "dialog-switches.png": ("dlg-switches", "dark", "dialog"),
+    "dialog-covers.png": ("dlg-covers", "dark", "dialog"),
+    "dialog-batteries.png": ("dlg-batteries", "dark", "dialog"),
+    "dialog-offline.png": ("dlg-offline", "dark", "dialog"),
+    "editor-general.png": ("editor-general", "dark", "panel:General"),
+    "editor-element.png": ("editor-element", "dark", "panel:Light"),
+    "editor-entities.png": ("editor-entities", "dark", "panel:Windows / doors"),
+    "editor-buttons.png": ("editor-buttons", "dark", "panel:Custom buttons"),
+    "editor-alarms.png": ("editor-alarms", "dark", "panel:Alarms"),
+    "editor-design.png": ("editor-design", "dark", "panel:Appearance:last"),
+    "editor-order.png": ("editor-order", "dark", "panel:Order and rows"),
+}
+
+
+def shoot(page, scene, theme, target, path):
+    page.goto(f"{URL}?scene={scene}&theme={theme}&lang=en")
+    if scene == "marketing":
+        page.wait_for_function("window.__ready === true")
+    else:
+        page.wait_for_function("window.__ready === true")
+    page.wait_for_timeout(700)  # Übergänge des Balkens abwarten
+    if target == "dialog":
+        loc = page.locator(".rsc-p")
+    elif target.startswith("panel:"):
+        parts = target.split(":")
+        title = parts[1]
+        loc = page.locator(f"details:has(> summary:has-text('{title}'))")
+        loc = loc.last if len(parts) > 2 and parts[2] == "last" else loc.first
+    elif target == "market":
+        loc = page.locator("#market")
+    else:
+        loc = page.locator("#stage")
+    loc.screenshot(path=str(path))
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 640, "height": 1100}, device_scale_factor=2)
+        page.on("pageerror", lambda e: None if "marketing-ready" in str(e) else print("Seitenfehler:", e))
+        for name, (scene, theme, target) in SHOTS.items():
+            shoot(page, scene, theme, target, OUT / name)
+            print("ok", name)
+        # Marketing-Bild fürs Teilen (Facebook, 1200x630)
+        social = browser.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=1)
+        social.on("pageerror", lambda e: None if "marketing-ready" in str(e) else print("Seitenfehler:", e))
+        shoot(social, "marketing", "dark", "market", OUT / "marketing-facebook.png")
+        print("ok marketing-facebook.png")
+        social.goto(f"{URL}?scene=marketing&v=2&theme=dark&lang=en")
+        social.wait_for_function("window.__ready === true")
+        social.wait_for_timeout(700)
+        social.locator("#market").screenshot(path=str(OUT / "marketing-facebook-2.png"))
+        print("ok marketing-facebook-2.png")
+        social.goto(f"{URL}?scene=marketing&v=3&theme=dark&lang=en")
+        social.wait_for_function("window.__ready === true")
+        social.wait_for_timeout(700)
+        social.locator("#market").screenshot(path=str(OUT / "marketing-facebook-3.png"))
+        print("ok marketing-facebook-3.png")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

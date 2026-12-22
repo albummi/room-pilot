@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Automatische Prüfungen für RoomPilot (Sprachen, Editor, Layout, Alarme, Dialoge, Entitäten-Auswahl).
+
+Aufruf:  python tools/test.py        (Playwright nötig: pip install playwright && playwright install chromium)
+Beendet sich mit Fehlercode 1, wenn eine Prüfung fehlschlägt. Läuft in tools/harness.html (Mock-Home-Assistant).
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+URL = (ROOT / "tools" / "harness.html").as_uri()
+LANGS = ("en", "de", "es", "it")
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("  ok    " if ok else "  FEHLER ") + name + (f"  -> {detail}" if (detail and not ok) else ""))
+    if not ok:
+        fails.append(name)
+
+
+def section(t):
+    print(f"\n{t}")
+
+
+# ---------------------------------------------------------------- Dateien und Sprachen
+def test_files():
+    section("Build und Sprachdateien")
+    built = (ROOT / "roompilot-card.js").read_text(encoding="utf-8")
+    tmp = ROOT / "tools" / ".build-check.js"
+    # Build in eine Kopie schreiben und vergleichen
+    src = (ROOT / "src" / "roompilot-card.src.js").read_text(encoding="utf-8")
+    L = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "translations").glob("*.json"))}
+    expected = src.replace("/*__I18N__*/ {}", json.dumps(L, ensure_ascii=False, separators=(",", ":")))
+    check("roompilot-card.js ist der aktuelle Build aus src/ + translations/", built == expected)
+    en = set(L["en"])
+    for l in LANGS[1:]:
+        check(f"{l}.json hat dieselben Schlüssel wie en.json", set(L[l]) == en, f"fehlt {sorted(en - set(L[l]))[:5]} extra {sorted(set(L[l]) - en)[:5]}")
+        check(f"{l}.json ohne leere Werte", all(L[l][k].strip() for k in L[l]))
+        bad = [k for k in en if sorted(re.findall(r"\{(\w+)\}", L["en"][k])) != sorted(re.findall(r"\{(\w+)\}", L[l][k]))]
+        check(f"{l}.json: Platzhalter wie im Englischen", not bad, str(bad[:4]))
+    used = set(re.findall(r'\bt\(\s*"([a-z0-9_.]+)"', src)) | set(re.findall(r'"([a-z]+\.[a-z0-9_.]+)"', src))
+    miss = sorted(k for k in re.findall(r'\bt\(\s*"([a-z0-9_.]+)"', src) if k not in en)
+    check("jeder im Code benutzte Sprachschlüssel existiert", not miss, str(miss))
+    check("keine festen deutschen Texte im Code außerhalb von Kommentaren", not [
+        l for l in src.splitlines() if re.search(r'"[^"]*[äöüß][^"]*"', l.split("//")[0]) and not l.strip().startswith(("*", "/*", "//"))])
+    del tmp, used
+
+
+# ---------------------------------------------------------------- Browser-Tests
+EDITOR_JS = """()=>{
+ const ed=document.createElement('roompilot-card-editor'); document.body.appendChild(ed); ed.hass=window.__hass;
+ ed.setConfig({type:'custom:roompilot-card',area:'living',media_nowplaying:true,light_display:'icon_text',temp_display:'icon_text',temp_text_mode:'entity',humidity_display:'icon_text',humidity_text_mode:'manual',
+   openings_display:'icon_text',openings_text_mode:'count_of',buttons:[{icon:'mdi:robot-vacuum',entity:'vacuum.roborock',display:'icon_text',text_mode:'entity'}],
+   alarms:[{entity:'sensor.hum',trigger:'outside',show:'card_text_icon'},{entity:'sensor.co2',trigger:'below',show:'icon'}]});
+ const out=[]; const walk=(items,f)=>items.forEach(it=>{ if(it.name){out.push([it.name,f.computeLabel({name:it.name})]); const so=it.selector&&it.selector.select; if(so) so.options.forEach(o=>out.push(['opt:'+it.name+'='+o.value,o.label]));} if(it.schema) walk(it.schema,f); });
+ [...ed.querySelectorAll('ha-form')].forEach(f=>walk(f.schema,f)); return out;}"""
+
+LAYOUT_JS = """async()=>{const c=window.__cards[0],h=window.__hass,o={};
+ document.getElementById('stage').style.setProperty('--stage-w','720px'); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ const set=(cfg)=>{c.setConfig({type:'custom:roompilot-card',area:'living',...cfg});c.hass={...h};};
+ const pos=(id)=>{const e=c._els[id].el;return {row:e.style.gridRow,col:e.style.gridColumn,hidden:e.classList.contains('hidden')};};
+ set({}); o.def={icon:pos('icon'),name:pos('name'),power:pos('power'),light:pos('light')};
+ const colStart=(id)=>parseInt(c._els[id].el.style.gridColumn);
+ const hide={openings_visibility:'hidden',locks_visibility:'hidden',switches_visibility:'hidden',covers_visibility:'hidden',batteries_visibility:'hidden',offline_visibility:'hidden',presence_visibility:'hidden',media_visibility:'hidden',light_visibility:'hidden',co2_visibility:'hidden'};
+ const al={};
+ for(const a of ['left','center','right']){ set({...hide,header_align:a,layout_rows:{temp:1,humidity:1},temp_display:'icon',humidity_display:'icon'}); al[a]=colStart('temp'); }
+ o.align=al; o.cols=c._cols;
+ set({media_nowplaying:true,layout_rows:{nowplaying:1}}); o.npRow=pos('nowplaying').row;
+ return o;}"""
+
+ENTITY_JS = """()=>{const c=window.__cards[0],h=window.__hass,o={};
+ const set=(cfg)=>{c.setConfig({type:'custom:roompilot-card',area:'living',...cfg});c.hass={...h};};
+ set({}); o.auto=c._list('openings');
+ set({openings_exclude:['binary_sensor.window_street'],openings_include:['switch.router']}); o.incExc=c._list('openings');
+ set({openings_source:'manual',openings_entities:['binary_sensor.door_terrace']}); o.manual=c._list('openings');
+ set({openings_entities:['binary_sensor.window_terrace']}); o.legacy=c._list('openings');
+ set({openings_source:'auto',openings_entities:['binary_sensor.window_terrace']}); o.autoIgnoresOwn=c._list('openings');
+ set({temp_exclude:['sensor.temp']}); o.tempExcl=c._ent('temp');
+ set({temp_source:'manual',temp_entity:'sensor.outside'}); o.tempManual=c._ent('temp');
+ set({offline_exclude:['sensor.hall_temp']}); o.offlineExcl=c._collect('offline').items.length;
+ set({}); o.offlineAuto=c._collect('offline').items.length;
+ set({batteries_exclude:['sensor.batt_door']}); o.battExcl=c._list('batteries');
+ return o;}"""
+
+ALARM_JS = """()=>{const c=window.__cards[0],h=window.__hass,o={};
+ const tap=(el)=>{el.dispatchEvent(new Event('pointerdown',{bubbles:true}));el.dispatchEvent(new Event('pointerup',{bubbles:true}));};
+ c.setConfig({type:'custom:roompilot-card',area:'living',alarms:[
+   {entity:'sensor.hum',trigger:'below',value:50,show:'card_text_icon',icon:'mdi:water-alert',text:'Humidity {sensor.hum}, limit {limit}%'},
+   {entity:'sensor.co2',trigger:'above',value:700,show:'icon_big'},
+   {entity:'sensor.temp',trigger:'outside',from:18,to:21,show:'card'},
+   {entity:'binary_sensor.window_terrace',trigger:'true',show:'icon'},
+   {entity:'binary_sensor.window_street',trigger:'false',show:'icon'}]});
+ c.hass={...h};
+ o.hits=[1,2,3,4,5].map(i=>c._alarmHit(i)); o.text=c._alarmText(1);
+ o.textRowVisible=!c._els.alarmtext.el.classList.contains('hidden'); o.textRowIcon=c._els.alarmtext.ic.style.display!=='none'; o.textRowIconName=c._els.alarmtext.ic.icon;
+ o.bigClass=c._els.alarm2.el.classList.contains('big'); o.cardOverlay=c._alarmCard.classList.contains('on');
+ // Attribut: Lautstärke in %
+ c.setConfig({type:'custom:roompilot-card',area:'living',alarms:[{entity:'media_player.apple_tv',attribute:'volume_level',trigger:'above',value:30}]}); c.hass={...h}; o.attrHit=c._alarmHit(1);
+ return o;}"""
+
+MEDIA_JS = """()=>{const c=window.__cards[0],h=window.__hass,o={};
+ const st=(over)=>({...h,states:{...h.states,'media_player.apple_tv':{...h.states['media_player.apple_tv'],...over}}});
+ c.setConfig({type:'custom:roompilot-card',area:'living',media_nowplaying:true});
+ c.hass={...h}; o.playing=c._els.nowplaying.mq.textContent; o.playingIcon=c._els.nowplaying.ic.icon;
+ c.hass=st({attributes:{friendly_name:'Apple TV',app_name:'Netflix'}}); o.netflix=c._els.nowplaying.mq.textContent;
+ c.hass=st({state:'paused'}); o.paused=c._els.nowplaying.mq.textContent; o.pausedIcon=c._els.nowplaying.ic.icon;
+ c.hass=st({state:'off'}); o.offHidden=c._els.nowplaying.el.classList.contains('hidden');
+ return o;}"""
+
+DIALOG_JS = """async()=>{const c=window.__cards[0],h=window.__hass,o={};
+ const tap=(el)=>{el.dispatchEvent(new Event('pointerdown',{bubbles:true}));el.dispatchEvent(new Event('pointerup',{bubbles:true}));};
+ c.setConfig({type:'custom:roompilot-card',area:'living',power_confirm:true,dialog_timeout:1,power_entities:['light.living_room','switch.tv_socket','switch.router'],power_display:'icon_text',power_text_mode:'count_of'});
+ c.hass={...h};
+ c._openDlg('openings'); document.querySelector('.rsc-ov').click(); o.survivesImmediateClick=!!document.querySelector('.rsc-ov');
+ await new Promise(r=>setTimeout(r,1300)); o.autoClosed=!document.querySelector('.rsc-ov');
+ tap(c._els.power.el.querySelector('.t')); o.textOpensList=c._dlg&&c._dlg.kind; o.listRows=document.querySelectorAll('.rsc-r').length; c._closeDlg();
+ tap(c._els.power.el.querySelector('.pbtn')); o.buttonConfirms=c._dlg&&c._dlg.kind; c._closeDlg();
+ // Anzeige-Stile
+ const styles={};
+ for(const d of ['icon','icon_text','text','text_plain','icon_text_plain']){ c.setConfig({type:'custom:roompilot-card',area:'living',temp_display:d}); c.hass={...h}; const e=c._els.temp; styles[d]={plain:e.el.classList.contains('plain'),textonly:e.el.classList.contains('textonly'),text:e.t.textContent}; }
+ o.styles=styles; return o;}"""
+
+PERF_JS = """()=>{const c=window.__cards[0],h=window.__hass,S=h.states,o={};
+ c.setConfig({type:'custom:roompilot-card',area:'living'}); c.hass={...h};
+ let calls=0; const orig=c._update.bind(c); c._update=()=>{calls++;orig();};
+ S['sensor.outside']={...S['sensor.outside'],state:'9'}; // andere Entität, nicht Teil der Karte
+ S['switch.not_in_area']={entity_id:'switch.not_in_area',state:'on',attributes:{}};
+ c.hass={...h}; o.callsIrrelevant=calls;
+ S['light.living_room']={...S['light.living_room'],attributes:{...S['light.living_room'].attributes,brightness:90}}; c.hass={...h}; o.callsRelevant=calls;
+ return o;}"""
+
+
+def run_browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pages = {}
+
+        def page(lang):
+            pg = b.new_page(viewport={"width": 700, "height": 900})
+            pg.on("pageerror", lambda e: fails.append(f"Seitenfehler: {e}") or print("  FEHLER Seitenfehler:", e))
+            pg.goto(f"{URL}?scene=flow&theme=dark&lang={lang}")
+            pg.wait_for_function("window.__ready === true")
+            return pg
+
+        section("Editor: Beschriftungen in allen Sprachen")
+        labels = {}
+        for l in LANGS:
+            pg = page(l)
+            labels[l] = dict(pg.evaluate(EDITOR_JS))
+            pg.close()
+        for l in LANGS:
+            raw = [k for k, v in labels[l].items() if v == k and not k.startswith("opt:")]
+            check(f"{l}: alle {len(labels[l])} Felder haben eine Beschriftung (kein Rohname)", not raw, str(raw[:5]))
+        for l in LANGS[1:]:
+            same = [k for k in labels["en"] if labels[l].get(k) == labels["en"][k] and len(labels["en"][k]) > 6]
+            check(f"{l}: keine Beschriftung identisch zum Englischen", not same, str(same[:5]))
+
+        pg = page("en")
+        section("Layout")
+        r = pg.evaluate(LAYOUT_JS)
+        check("Zeile 1: Raum-Icon, Name, Ein/Aus", all(r["def"][k]["row"].startswith("1") for k in ("icon", "name", "power")), str(r["def"]))
+        check("Licht startet standardmäßig ab Zeile 2", int(r["def"]["light"]["row"].split()[0]) >= 2, r["def"]["light"]["row"])
+        a = r["align"]
+        check("Ausrichtung der Icons in Zeile 1: links < Mitte < rechts", a["left"] < a["center"] < a["right"], str(a))
+        check("Now Playing lässt sich in Zeile 1 verschieben", r["npRow"].startswith("1"), r["npRow"])
+
+        section("Entitäten-Auswahl")
+        e = pg.evaluate(ENTITY_JS)
+        check("Automatisch: Fenster/Türen aus dem Bereich", set(e["auto"]) >= {"binary_sensor.window_terrace", "binary_sensor.door_terrace"}, str(e["auto"]))
+        check("Exclude entfernt, Include ergänzt", "binary_sensor.window_street" not in e["incExc"] and "switch.router" in e["incExc"], str(e["incExc"]))
+        check("Manuell: nur die gewählte Entität", e["manual"] == ["binary_sensor.door_terrace"], str(e["manual"]))
+        check("Alte Konfiguration (Liste ohne Modus) gilt als Manuell", e["legacy"] == ["binary_sensor.window_terrace"], str(e["legacy"]))
+        check("Automatisch ignoriert die manuelle Liste", "binary_sensor.door_terrace" in e["autoIgnoresOwn"], str(e["autoIgnoresOwn"]))
+        check("Einzelelement: Exclude wählt den nächsten Kandidaten", e["tempExcl"] not in (None, "sensor.temp"), str(e["tempExcl"]))
+        check("Einzelelement manuell", e["tempManual"] == "sensor.outside", str(e["tempManual"]))
+        check("Offline: Exclude nimmt das Gerät heraus", e["offlineAuto"] >= 1 and e["offlineExcl"] < e["offlineAuto"], f"{e['offlineAuto']} -> {e['offlineExcl']}")
+        check("Batterien: Exclude", "sensor.batt_door" not in e["battExcl"], str(e["battExcl"]))
+
+        section("Alarme")
+        a = pg.evaluate(ALARM_JS)
+        check("Trigger niedriger / höher / nicht zwischen / wahr / falsch", a["hits"] == [True, True, True, True, True], str(a["hits"]))
+        check("Alarmtext mit Platzhaltern", a["text"] == "Humidity 46 %, limit 50%", a["text"])
+        check("Karte + Text + Icon: Text-Zeile mit Icon davor", a["textRowVisible"] and a["textRowIcon"] and a["textRowIconName"] == "mdi:water-alert", str(a))
+        check("Großes Icon und Karten-Überlagerung", a["bigClass"] and a["cardOverlay"], str(a))
+        check("Attribut (volume_level in %) als Wert", a["attrHit"] is True, str(a["attrHit"]))
+
+        section("Mediaplayer und Now Playing")
+        m = pg.evaluate(MEDIA_JS)
+        check("Zeile 'Now playing: App - Interpret - Titel'", m["playing"].startswith("Now playing: Spotify - Daft Punk - "), m["playing"])
+        check("Netflix ohne Titel: nur die App", m["netflix"] == "Now playing: Netflix", m["netflix"])
+        check("Pausiert: Pause-Icon und Text", m["pausedIcon"] == "mdi:pause-circle" and m["paused"].startswith("Paused:"), str(m))
+        check("Nichts läuft: Zeile verschwindet", m["offHidden"] is True)
+
+        section("Dialoge und Bedienung")
+        d = pg.evaluate(DIALOG_JS)
+        check("Dialog übersteht den Klick, der ihn öffnet", d["survivesImmediateClick"] is True)
+        check("Dialog schließt automatisch nach der eingestellten Zeit", d["autoClosed"] is True)
+        check("Tipp auf den Ein/Aus-Text öffnet die Liste", d["textOpensList"] == "power" and d["listRows"] == 3, str(d))
+        check("Tipp auf den Ein/Aus-Button fragt nach", d["buttonConfirms"] == "confirm", str(d["buttonConfirms"]))
+        s = d["styles"]
+        check("Darstellung: Icon / Icon+Text mit Hintergrund", not s["icon"]["plain"] and s["icon_text"]["text"] != "" and not s["icon_text"]["plain"])
+        check("Darstellung: Text ohne Hintergrund", s["text_plain"]["plain"] and s["text_plain"]["textonly"])
+        check("Darstellung: Icon und Text ohne Hintergrund", s["icon_text_plain"]["plain"] and not s["icon_text_plain"]["textonly"] and s["icon_text_plain"]["text"] != "")
+
+        section("Performance-Schutz")
+        pf = pg.evaluate(PERF_JS)
+        check("Fremde Entität löst kein Update aus", pf["callsIrrelevant"] == 0, str(pf))
+        check("Relevante Entität löst genau ein Update aus", pf["callsRelevant"] == 1, str(pf))
+        pg.close()
+        b.close()
+
+
+if __name__ == "__main__":
+    test_files()
+    run_browser()
+    print("\n" + ("ALLE PRÜFUNGEN BESTANDEN" if not fails else f"{len(fails)} PRÜFUNG(EN) FEHLGESCHLAGEN: " + "; ".join(fails)))
+    sys.exit(1 if fails else 0)
