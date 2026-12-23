@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoomPilot manual - the room card for Home Assistant</title>
+<meta name="description" content="RoomPilot is a room card for Home Assistant with a light bar in the color of your light, sensors, windows, locks, switches, covers, batteries, offline devices, alarms, now playing and custom buttons. Visual editor, 4 languages.">
+<meta property="og:title" content="RoomPilot - the room card for Home Assistant">
+<meta property="og:description" content="Light bar, windows, locks, batteries, alarms and more in one card. Free on HACS.">
+<meta property="og:image" content="screenshots/marketing-facebook.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff9800' d='M12 3 2 12h3v8h6v-6h2v6h6v-8h3z'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f7fb;--fg:#1f2328;--muted:#5b6472;--card:#fff;--line:#dfe3ea;--accent:#e67e00;--code:#f0f2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1220;--fg:#e8ebff;--muted:#a6aecb;--card:#171c30;--line:#2a3150;--accent:#ffa733;--code:#1e2440}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;padding:10px 20px}
+header .brand{font-weight:800;font-size:20px;color:var(--fg);text-decoration:none}header .sp{flex:1}
+a{color:var(--accent)}
+.btn{display:inline-block;padding:8px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--fg);font-size:14px;font-weight:600}
+.btn.donate{background:#ffc439;color:#111;border-color:#ffc439}
+.wrap{display:flex;gap:32px;max-width:1280px;margin:0 auto;padding:24px 20px}
+nav{width:260px;flex:none;position:sticky;top:70px;align-self:flex-start;max-height:calc(100vh - 90px);overflow:auto;font-size:14px}
+nav ul{list-style:none;margin:0;padding-left:14px}nav>div>ul{padding-left:0}nav a{display:block;padding:3px 0;color:var(--muted);text-decoration:none}nav a:hover{color:var(--accent)}
+main{min-width:0;flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 32px 32px}
+h1{font-size:34px;margin:24px 0 8px}h2{font-size:26px;margin:40px 0 10px;padding-top:12px;border-top:1px solid var(--line)}h3{font-size:19px;margin:26px 0 6px}
+img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin:8px 0}
+table{border-collapse:collapse;display:block;overflow-x:auto;margin:12px 0;font-size:15px}th,td{border:1px solid var(--line);padding:7px 11px;vertical-align:top;text-align:left}th{background:var(--code)}
+td img{margin:0;max-width:240px}
+code{background:var(--code);padding:1px 5px;border-radius:5px;font-size:.92em}
+pre{background:var(--code);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
+.donate-box{margin:28px 0 0;padding:18px 20px;border:1px solid var(--line);border-radius:12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:14px}
+@media (max-width:900px){nav{display:none}main{padding:8px 16px 24px}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="#">🏠 RoomPilot</a><span class="sp"></span>
+<a class="btn" href="https://github.com/albummi/roompilot-card">GitHub</a>
+<a class="btn donate" href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4" target="_blank" rel="noopener">♥ Donate</a>
+</header>
+<div class="wrap">
+<nav><div><div class="toc">
+<ul>
+<li><a href="#installation">Installation</a><ul>
+<li><a href="#with-hacs-recommended">With HACS (recommended)</a></li>
+<li><a href="#manually">Manually</a></li>
+<li><a href="#update-and-old-name">Update and old name</a></li>
+</ul>
+</li>
+<li><a href="#quick-start">Quick start</a></li>
+<li><a href="#how-the-card-is-laid-out">How the card is laid out</a><ul>
+<li><a href="#row-1-and-the-other-rows">Row 1 and the other rows</a></li>
+<li><a href="#fixed-spacing-more-icons-when-wider">Fixed spacing, more icons when wider</a></li>
+</ul>
+</li>
+<li><a href="#the-light-bar">The light bar</a></li>
+<li><a href="#elements">Elements</a><ul>
+<li><a href="#media-player-and-now-playing">Media player and Now playing</a></li>
+<li><a href="#onoff-button">On/Off button</a></li>
+<li><a href="#custom-buttons">Custom buttons</a></li>
+</ul>
+</li>
+<li><a href="#choosing-the-entities">Choosing the entities</a></li>
+<li><a href="#display-text-and-visibility">Display, text and visibility</a><ul>
+<li><a href="#display">Display</a></li>
+<li><a href="#what-the-text-shows">What the text shows</a></li>
+<li><a href="#visibility">Visibility</a></li>
+</ul>
+</li>
+<li><a href="#alarms">Alarms</a></li>
+<li><a href="#dialogs">Dialogs</a></li>
+<li><a href="#actions-and-popups">Actions and popups</a></li>
+<li><a href="#appearance">Appearance</a></li>
+<li><a href="#languages">Languages</a></li>
+<li><a href="#examples">Examples</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#support">Support</a></li>
+<li><a href="#credits">Credits</a></li>
+</ul>
+</div>
+</div></nav>
+<main>
+<h1 id="roompilot-manual">RoomPilot manual</h1>
+<p>RoomPilot is a room card for Home Assistant. One card shows the light of a room as a colored bar and gathers everything else about the room in one place: temperature, humidity, CO2, open windows and doors, locks, switches, shutters, low batteries, offline devices, what is playing, who is there, alarms and your own buttons. Everything is set up in the visual editor, no YAML needed.</p>
+<p><img alt="RoomPilot card" src="screenshots/card-hero-dark.png" /></p>
+<h2 id="installation">Installation</h2>
+<h3 id="with-hacs-recommended">With HACS (recommended)</h3>
+<ol>
+<li>In Home Assistant open <strong>HACS</strong>, then the menu (three dots) and <strong>Custom repositories</strong>.</li>
+<li>Add <code>https://github.com/albummi/roompilot-card</code> with the category <strong>Dashboard</strong> (called <em>Lovelace</em> in older versions).</li>
+<li>Search for <strong>RoomPilot</strong>, install it and reload the browser (Ctrl+Shift+R) or restart the companion app.</li>
+</ol>
+<h3 id="manually">Manually</h3>
+<ol>
+<li>Download <code>roompilot-card.js</code> from the <a href="https://github.com/albummi/roompilot-card/releases/latest">latest release</a> and copy it to <code>config/www/</code>.</li>
+<li>Open <strong>Settings, Dashboards, three dots, Resources</strong> and add <code>/local/roompilot-card.js</code> as a <strong>JavaScript module</strong>.</li>
+<li>Reload the browser.</li>
+</ol>
+<h3 id="update-and-old-name">Update and old name</h3>
+<p>Update through HACS, or replace the file and reload. Dashboards that still use the old type <code>custom:room-strip-card</code> keep working; new cards use <code>custom:roompilot-card</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<ol>
+<li>Edit a dashboard, <strong>Add card</strong>, search for <strong>RoomPilot</strong>.</li>
+<li>Pick the <strong>Area</strong> under <em>General</em>. The card now detects the light, sensors, windows, locks and more of that area by itself.</li>
+<li>Open the sections of the editor to adjust what you want. Defaults are already filled in; only changes are saved.</li>
+</ol>
+<p>Minimal YAML:</p>
+<pre><code class="language-yaml">type: custom:roompilot-card
+area: living_room
+</code></pre>
+<p><img alt="The editor, General section" src="screenshots/editor-general.png" /></p>
+<h2 id="how-the-card-is-laid-out">How the card is laid out</h2>
+<h3 id="row-1-and-the-other-rows">Row 1 and the other rows</h3>
+<p>Row 1 is fixed: <strong>room icon and name on the left, the On/Off button on the right</strong>. Everything else starts in row 2 and follows the order you set in <strong>Order and rows</strong>. In that section you can drag elements (or use the arrows) and give each one a row: <em>Auto</em> means one after the other, <em>Row 1</em> moves it into the first row, <em>Row 2 to 8</em> pins it to that row.</p>
+<p><img alt="Order and rows" src="screenshots/editor-order.png" /></p>
+<p>Icons in row 1 sit between the name and the On/Off button. Their alignment (<strong>left, center, right</strong>) is set under <em>General</em>. The width of the name is <em>Name width</em> (default 3 columns).</p>
+<p><img alt="Icons in row 1" src="screenshots/card-header-icons.png" /></p>
+<h3 id="fixed-spacing-more-icons-when-wider">Fixed spacing, more icons when wider</h3>
+<p>Icons have a fixed size (<em>column width</em>, default 44 px) and a fixed spacing. The number of columns follows the width of the card: a wide card shows more icons per row, a narrow tall card wraps them into more rows. Rows without anything in them disappear.</p>
+<p><img alt="Responsive layout" src="screenshots/card-responsive.png" /></p>
+<h2 id="the-light-bar">The light bar</h2>
+<p>The card background fills from left to right with the brightness of the light, in the color of the light (RGB, HS or color temperature). With the light off the bar is empty. Opacity and the fallback color are in <em>Appearance</em>.</p>
+<p><img alt="Light bar" src="screenshots/card-light-bar.png" /></p>
+<p>A tap on the card runs the <em>Click on the card</em> action (default: more-info of the light). A tap on the room icon runs <em>Click on the room icon</em>.</p>
+<h2 id="elements">Elements</h2>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>What it shows</th>
+<th>Tap opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Light</td>
+<td>Brightness, or "Off"</td>
+<td>more-info, double tap toggles</td>
+</tr>
+<tr>
+<td>Temperature, humidity</td>
+<td>Value from a sensor or a <code>climate</code> entity</td>
+<td>more-info (for <code>climate</code> the thermostat)</td>
+</tr>
+<tr>
+<td>CO2</td>
+<td>Value, turns amber from 1000 ppm and red from 1500 ppm</td>
+<td>more-info</td>
+</tr>
+<tr>
+<td>Windows / doors</td>
+<td>One icon: number of open ones</td>
+<td>List dialog</td>
+</tr>
+<tr>
+<td>Locks</td>
+<td>One icon: all locked, all unlocked or some</td>
+<td>List dialog with lock and unlock buttons</td>
+</tr>
+<tr>
+<td>Switches</td>
+<td>One icon: how many are on</td>
+<td>List dialog with switches</td>
+</tr>
+<tr>
+<td>Shutters</td>
+<td>One icon: all closed or at least one open</td>
+<td>List dialog with up, stop, down</td>
+</tr>
+<tr>
+<td>Batteries</td>
+<td>Appears when a battery is below the limit or unavailable</td>
+<td>List sorted by level</td>
+</tr>
+<tr>
+<td>Offline devices</td>
+<td>Appears when a device of the area is offline</td>
+<td>List sorted by last seen</td>
+</tr>
+<tr>
+<td>Media player</td>
+<td>Playing, paused or idle</td>
+<td>more-info</td>
+</tr>
+<tr>
+<td>Now playing</td>
+<td>An extra row with app, artist and title</td>
+<td>more-info</td>
+</tr>
+<tr>
+<td>People</td>
+<td>Number of people or presence sensors that are active</td>
+<td>more-info</td>
+</tr>
+<tr>
+<td>On/Off button</td>
+<td>Switches the lights or switches you choose</td>
+<td>Switches; text opens a list</td>
+</tr>
+<tr>
+<td>Custom buttons</td>
+<td>Up to 5 buttons with your icon and action</td>
+<td>Your action</td>
+</tr>
+<tr>
+<td>Alarms</td>
+<td>Up to 5 alarms, see below</td>
+<td>more-info or your action</td>
+</tr>
+</tbody>
+</table>
+<h3 id="media-player-and-now-playing">Media player and Now playing</h3>
+<p>The media player icon shows playing (blue), paused or idle. Switch on <em>Also show a Now playing row</em> to get an extra row <em>Now playing: App - Artist - Title</em>. A long text scrolls. If the player only reports the app (for example Apple TV with Netflix), the row shows <em>Now playing: Netflix</em>. When paused the icon changes to pause and the text starts with <em>Paused</em>. When nothing plays the row disappears and the icons move up. The row can be moved in <em>Order and rows</em>, for example into row 1.</p>
+<p><img alt="Now playing" src="screenshots/card-now-playing.png" /></p>
+<h3 id="onoff-button">On/Off button</h3>
+<p>The round button switches all chosen entities together (default: the light of the area): if any is on it switches all off, otherwise all on. Optionally it asks for confirmation. A tap on the <strong>text</strong> next to the button (for example "2/3 on") opens a list that shows what is on and off; each entry can be switched there. The question is only asked for the button, not for the text.</p>
+<p><img alt="On/Off list and confirmation" src="screenshots/dialog-power.png" />
+<img alt="Confirmation" src="screenshots/dialog-confirm.png" /></p>
+<h3 id="custom-buttons">Custom buttons</h3>
+<p>Add up to 5 buttons in the section <strong>Custom buttons</strong>. Each one has an icon, an optional entity (its state sets the color and the text) and any action.</p>
+<pre><code class="language-yaml">buttons:
+  - icon: mdi:robot-vacuum
+    entity: vacuum.roborock
+    tap_action:
+      action: perform-action
+      perform_action: vacuum.start
+      target:
+        entity_id: vacuum.roborock
+</code></pre>
+<p><img alt="Custom buttons in the editor" src="screenshots/editor-buttons.png" /></p>
+<h2 id="choosing-the-entities">Choosing the entities</h2>
+<p>Every element group has an <strong>Entity selection</strong>:</p>
+<ul>
+<li><strong>Automatic</strong> uses the entities of the area. Two extra fields appear: <strong>Include</strong> (entities that are added) and <strong>Exclude</strong> (entities of the area that are not used).</li>
+<li><strong>Manual</strong> uses only the entities you pick. The include and exclude fields are hidden.</li>
+</ul>
+<p>For single entities (light, temperature, humidity, CO2, media player) automatic picks the first suitable entity of the area that is not excluded; <em>Include</em> entities are preferred. Configurations from older versions that list entities without a mode are treated as manual.</p>
+<p><img alt="Entity selection" src="screenshots/editor-entities.png" /></p>
+<pre><code class="language-yaml">openings_exclude:
+  - binary_sensor.window_street     # in the area, but not shown
+openings_include:
+  - binary_sensor.garage_door       # not in the area, but shown
+</code></pre>
+<h2 id="display-text-and-visibility">Display, text and visibility</h2>
+<h3 id="display">Display</h3>
+<p>Each element can show: <strong>icon only</strong>, <strong>icon and text</strong>, <strong>text only</strong>, <strong>text only without background</strong> or <strong>icon and text without background</strong>. Without background the text sits directly on the card, like the room name.</p>
+<p><img alt="Display styles" src="screenshots/card-display-styles.png" /></p>
+<h3 id="what-the-text-shows">What the text shows</h3>
+<p><em>Value or state</em>, <em>entity name</em>, <em>state of another entity</em>, <em>manual text</em>, and for groups also counts: <strong>active of total</strong> (2/3 on), <strong>active</strong> (2 on) and <strong>inactive</strong> (1 off). The wording (on, off, open, closed ...) comes from the language of Home Assistant.</p>
+<p><img alt="Text modes" src="screenshots/card-text-modes.png" /></p>
+<h3 id="visibility">Visibility</h3>
+<p>For each element you choose <strong>Always show</strong>, <strong>Only show when active</strong> or <strong>Hide</strong>. "Active" means for example: a window is open, a lock is unlocked, a switch is on, a battery is low, a device is offline, someone is present. Batteries and offline devices are "only when active" by default.</p>
+<p><img alt="Only show when active" src="screenshots/card-visibility-active.png" /></p>
+<h2 id="alarms">Alarms</h2>
+<p>Add up to 5 alarms in the section <strong>Alarms</strong>. An alarm watches an entity (or one attribute of it, for example <code>temperature</code> or <code>volume_level</code>) and triggers when the value is</p>
+<ul>
+<li><strong>lower than</strong> a limit,</li>
+<li><strong>higher than</strong> a limit,</li>
+<li><strong>not between</strong> two values,</li>
+<li><strong>true</strong> (on, true, open ...) or</li>
+<li><strong>false</strong> (off, false, closed ...).</li>
+</ul>
+<p>When it triggers, you choose how it shows:</p>
+<table>
+<thead>
+<tr>
+<th>Display</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Icon in the grid</td>
+<td>An icon appears</td>
+</tr>
+<tr>
+<td>Large icon</td>
+<td>The icon is larger than the others</td>
+</tr>
+<tr>
+<td>Whole card</td>
+<td>The card background lights up in the alarm color</td>
+</tr>
+<tr>
+<td>Whole card and icon</td>
+<td>Both</td>
+</tr>
+<tr>
+<td>Whole card and text</td>
+<td>The card lights up and a text row appears</td>
+</tr>
+<tr>
+<td>Whole card, text and icon</td>
+<td>Text row with icon, and the card lights up</td>
+</tr>
+<tr>
+<td>Text only, text and icon</td>
+<td>Only the text row (with icon)</td>
+</tr>
+</tbody>
+</table>
+<p>The effect is <strong>pulsing</strong> or <strong>steady</strong>. The color is yours (default red).</p>
+<p><img alt="Alarm display modes" src="screenshots/card-alarm-modes.png" /></p>
+<p>The alarm text can contain placeholders: <code>{value}</code> (current value), <code>{limit}</code> (the limit), <code>{name}</code> (entity name), <code>{sensor.xyz}</code> (state of any entity) and <code>{sensor.xyz|attribute}</code>.</p>
+<pre><code class="language-yaml">alarms:
+  - entity: sensor.bathroom_humidity
+    trigger: below
+    value: 50
+    show: card_text_icon
+    icon: mdi:water-alert
+    text: &quot;Alarm, humidity is currently {value}, limit is {limit}%&quot;
+</code></pre>
+<p><img alt="Alarm in the editor" src="screenshots/editor-alarms.png" /></p>
+<h2 id="dialogs">Dialogs</h2>
+<p>A tap on a summary icon opens a dialog with the details. Entries that can be switched can be switched right there.</p>
+<table>
+<thead>
+<tr>
+<th>Windows and doors</th>
+<th>Locks</th>
+<th>Switches</th>
+<th>Shutters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="" src="screenshots/dialog-openings.png" /></td>
+<td><img alt="" src="screenshots/dialog-locks.png" /></td>
+<td><img alt="" src="screenshots/dialog-switches.png" /></td>
+<td><img alt="" src="screenshots/dialog-covers.png" /></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Batteries</th>
+<th>Offline devices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="" src="screenshots/dialog-batteries.png" /></td>
+<td><img alt="" src="screenshots/dialog-offline.png" /></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The sorting is <em>manual</em>, <em>alphabetical</em>, <em>by state</em> or <em>recently used</em> (not for batteries and offline devices, which have a fixed order).</li>
+<li><strong>Close dialogs automatically after (seconds)</strong> under <em>General</em> closes every dialog after that time without use (0 = never).</li>
+<li>Batteries: the limit is a setting (default 10 %). Unavailable batteries are marked and listed first.</li>
+<li>Offline devices: a device of the area counts as offline when all its entities are unavailable. "Last seen" is the time of the last state change.</li>
+</ul>
+<h2 id="actions-and-popups">Actions and popups</h2>
+<p>Almost every element has <strong>tap</strong>, <strong>double tap</strong> and <strong>hold</strong> actions. Defaults: tap opens more-info (summary icons open their dialog), the light toggles on double tap. You can choose any Home Assistant action: <code>more-info</code>, <code>navigate</code>, <code>toggle</code>, <code>perform-action</code>, <code>url</code>, <code>fire-dom-event</code> or <code>none</code>.</p>
+<p>To open your own popup card with <strong>browser_mod</strong> instead of the built-in dialog, use <code>perform-action</code> with <code>browser_mod.popup</code> or <code>fire-dom-event</code>:</p>
+<pre><code class="language-yaml">openings_tap_action:
+  action: fire-dom-event
+  browser_mod:
+    service: browser_mod.popup
+    data:
+      title: Windows
+      content:
+        type: entities
+        entities:
+          - binary_sensor.window_living_room
+</code></pre>
+<h2 id="appearance">Appearance</h2>
+<p><img alt="Appearance in the editor" src="screenshots/editor-design.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>column_width</code></td>
+<td>44</td>
+<td>Width of an icon cell in px; the number of columns follows the card width (0 = share the width)</td>
+</tr>
+<tr>
+<td><code>gap</code>, <code>gap_x</code>, <code>gap_y</code></td>
+<td>6</td>
+<td>Spacing between icons</td>
+</tr>
+<tr>
+<td><code>padding</code></td>
+<td>10</td>
+<td>Inner spacing (at least 4)</td>
+</tr>
+<tr>
+<td><code>radius</code></td>
+<td>theme</td>
+<td>Corner radius</td>
+</tr>
+<tr>
+<td><code>bar_opacity</code></td>
+<td>0.35</td>
+<td>Opacity of the light bar</td>
+</tr>
+<tr>
+<td><code>row_height</code>, <code>icon_size</code>, <code>name_size</code></td>
+<td>40, 22, 15</td>
+<td>Sizes in px</td>
+</tr>
+<tr>
+<td><code>columns</code></td>
+<td>0</td>
+<td>Maximum number of columns (0 = as many as fit)</td>
+</tr>
+<tr>
+<td><code>grid_align</code></td>
+<td>start</td>
+<td>Alignment with fixed column width</td>
+</tr>
+<tr>
+<td><code>accent_fallback</code></td>
+<td>255,183,77</td>
+<td>Bar color for lights without color information</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Light and dark theme" src="screenshots/card-hero-light.png" /></p>
+<h2 id="languages">Languages</h2>
+<p>The editor, the dialogs and the texts of the card follow the language of Home Assistant: <strong>English, German, Spanish and Italian</strong>. Every language is one file in <code>translations/</code> with the same keys. To correct or add a language, edit or copy <code>translations/en.json</code>, run <code>python tools/build.py</code> and open a pull request.</p>
+<h2 id="examples">Examples</h2>
+<p><strong>Living room with now playing, vacuum button and values in row 1</strong></p>
+<pre><code class="language-yaml">type: custom:roompilot-card
+area: living_room
+media_nowplaying: true
+layout_rows:
+  temp: 1
+  humidity: 1
+buttons:
+  - icon: mdi:robot-vacuum
+    entity: vacuum.roborock
+    tap_action:
+      action: perform-action
+      perform_action: vacuum.start
+      target:
+        entity_id: vacuum.roborock
+</code></pre>
+<p><strong>Bathroom with a humidity alarm on the whole card</strong></p>
+<pre><code class="language-yaml">type: custom:roompilot-card
+area: bathroom
+alarms:
+  - entity: sensor.bathroom_humidity
+    trigger: above
+    value: 70
+    show: card_text_icon
+    text: &quot;Humidity {value}, please ventilate&quot;
+</code></pre>
+<p><strong>Wall panel, compact, dialogs close by themselves</strong></p>
+<pre><code class="language-yaml">type: custom:roompilot-card
+area: hallway
+column_width: 40
+gap: 4
+padding: 6
+dialog_timeout: 20
+</code></pre>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong>The card is not found.</strong> Check that the resource <code>/local/roompilot-card.js</code> is added as <em>JavaScript module</em> and reload the browser (Ctrl+Shift+R).</li>
+<li><strong>An element is missing.</strong> Elements without an entity are hidden, and so are elements set to <em>Only show when active</em> while nothing is active. In <em>Automatic</em> mode check that the entity belongs to the area (entity or its device) and is not excluded.</li>
+<li><strong>The icons are too far apart.</strong> Set <em>column width</em> (default 44) and <em>spacing</em>; with <code>column_width: 0</code> the columns share the whole width.</li>
+<li><strong>A tap on the light feels slow.</strong> Elements with a double tap action wait a moment for a second tap. Set the double tap action to <em>none</em> if you do not need it.</li>
+<li><strong>Something looks wrong.</strong> Open an <a href="https://github.com/albummi/roompilot-card/issues">issue</a> with the card YAML, your Home Assistant version and the browser console output.</li>
+</ul>
+<h2 id="support">Support</h2>
+<p>RoomPilot is free. If it makes your dashboard better, a small donation is very welcome.</p>
+<p><a href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4">Donate with PayPal</a></p>
+<h2 id="credits">Credits</h2>
+<p>Inspired by <a href="https://github.com/smarthomebutbetter/navroom-card">navroom-card</a> (smarthomebutbetter), <a href="https://github.com/xBourner/status-card">status-card</a> (xBourner) and <a href="https://github.com/custom-cards/button-card">button-card</a> (RomRider). MIT license.</p>
+<div class="donate-box"><div><b>RoomPilot is free.</b><br>If it makes your dashboard better, a small donation is very welcome.</div><a class="btn donate" href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4" target="_blank" rel="noopener">♥ Donate with PayPal</a></div>
+</main>
+</div>
+<footer>RoomPilot · MIT license · <a href="https://github.com/albummi/roompilot-card">GitHub</a> · <a href="https://github.com/albummi/roompilot-card/issues">Report an issue</a></footer>
+<script>
+// Klick auf ein Bild öffnet es in voller Größe
+document.querySelectorAll("main img").forEach(function(i){i.style.cursor="zoom-in";i.addEventListener("click",function(){window.open(i.src,"_blank")})});
+</script>
+</body>
+</html>
