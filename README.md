@@ -14,6 +14,8 @@
 <p align="center">
   <a href="https://www.paypal.com/donate/?hosted_button_id=QBFETK4U74HK4"><b>❤️ Support RoomPilot with a donation</b></a> &nbsp;·&nbsp;
   <a href="#configuration-reference"><b>📖 Configuration reference</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://albummi.github.io/roompilot-card/"><b>🌐 Manual website</b></a>
 </p>
 
 ---
